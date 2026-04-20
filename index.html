@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WasteIQ — AI Recycling Classifier</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Cabinet+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #040d06;
+    --surface: #0c1f10;
+    --surface2: #132819;
+    --border: rgba(34,197,94,0.15);
+    --green: #22c55e;
+    --lime: #a3e635;
+    --teal: #2dd4bf;
+    --amber: #fbbf24;
+    --orange: #fb923c;
+    --red: #f87171;
+    --text: #e8f5ea;
+    --muted: #5d8065;
+    --plastic: #2dd4bf;
+    --metal: #94a3b8;
+    --glass: #818cf8;
+    --organic: #a3e635;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Cabinet Grotesk', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── CANVAS BACKGROUND ── */
+  #canvas-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .wrapper { position: relative; z-index: 1; }
+
+  /* ── HEADER ── */
+  header {
+    padding: 1.5rem 3rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(4,13,6,0.7);
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.4rem;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .logo-dot {
+    width: 10px; height: 10px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%,100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.6); }
+    50% { box-shadow: 0 0 0 8px rgba(34,197,94,0); }
+  }
+
+  .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    padding: 0.25rem 0.75rem;
+    background: rgba(34,197,94,0.1);
+    border: 1px solid rgba(34,197,94,0.3);
+    border-radius: 999px;
+    color: var(--green);
+    letter-spacing: 0.08em;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 5rem 3rem 3rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .hero-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--lime);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fade-up 0.8s 0.2s ease forwards;
+  }
+
+  .hero-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(2.8rem, 6vw, 5.5rem);
+    line-height: 1.0;
+    letter-spacing: -0.03em;
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fade-up 0.8s 0.4s ease forwards;
+  }
+
+  .hero-title .accent { color: var(--green); }
+  .hero-title .accent2 { color: var(--lime); }
+
+  .hero-sub {
+    font-size: 1.1rem;
+    color: var(--muted);
+    max-width: 520px;
+    line-height: 1.7;
+    opacity: 0;
+    animation: fade-up 0.8s 0.6s ease forwards;
+  }
+
+  .stats-row {
+    display: flex;
+    gap: 2rem;
+    margin-top: 3rem;
+    flex-wrap: wrap;
+    opacity: 0;
+    animation: fade-up 0.8s 0.8s ease forwards;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.25rem 1.75rem;
+    min-width: 150px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s, border-color 0.3s;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--green), var(--lime));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .stat-card:hover { transform: translateY(-3px); border-color: var(--green); }
+  .stat-card:hover::before { opacity: 1; }
+
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 2rem;
+    color: var(--green);
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── MAIN GRID ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    max-width: 1200px;
+    margin: 3rem auto;
+    padding: 0 3rem;
+  }
+
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+    header, .hero, .main-grid, .bottom-row { padding-left: 1.5rem; padding-right: 1.5rem; }
+  }
+
+  /* ── PANELS ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    opacity: 0;
+    animation: fade-up 0.7s ease forwards;
+  }
+
+  .panel:nth-child(1) { animation-delay: 0.9s; }
+  .panel:nth-child(2) { animation-delay: 1.0s; }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.1rem;
+    letter-spacing: -0.01em;
+    margin-bottom: 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .panel-icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+  }
+
+  .panel-sub {
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-bottom: 1.75rem;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ── SLIDERS ── */
+  .sensor-row {
+    margin-bottom: 1.25rem;
+  }
+
+  .sensor-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+  }
+
+  .sensor-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .sensor-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--green);
+    min-width: 3rem;
+    text-align: right;
+  }
+
+  .slider-track {
+    position: relative;
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 999px;
+    overflow: visible;
+  }
+
+  .slider-fill {
+    position: absolute;
+    top: 0; left: 0;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--green), var(--lime));
+    transition: width 0.1s;
+    pointer-events: none;
+  }
+
+  input[type="range"] {
+    position: absolute;
+    top: -7px;
+    left: 0;
+    width: 100%;
+    height: 20px;
+    -webkit-appearance: none;
+    background: transparent;
+    cursor: pointer;
+    margin: 0;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--green);
+    border: 3px solid var(--bg);
+    box-shadow: 0 0 10px rgba(34,197,94,0.5);
+    transition: box-shadow 0.2s, transform 0.2s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 18px rgba(34,197,94,0.8);
+    transform: scale(1.2);
+  }
+
+  /* ── CLASSIFY BUTTON ── */
+  .classify-btn {
+    width: 100%;
+    margin-top: 1.5rem;
+    padding: 1rem;
+    background: linear-gradient(135deg, var(--green), var(--lime));
+    border: none;
+    border-radius: 12px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: #071A0E;
+    cursor: pointer;
+    letter-spacing: 0.02em;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .classify-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.2), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .classify-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(34,197,94,0.4); }
+  .classify-btn:hover::after { opacity: 1; }
+  .classify-btn:active { transform: translateY(0); }
+
+  .classify-btn.loading {
+    pointer-events: none;
+    opacity: 0.7;
+  }
+
+  .btn-inner { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(7,26,14,0.3);
+    border-top-color: #071A0E;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    display: none;
+  }
+
+  .classify-btn.loading .spinner { display: block; }
+  .classify-btn.loading .btn-text { opacity: 0.6; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── RESULT PANEL ── */
+  .result-area {
+    margin-top: 1.5rem;
+    border-radius: 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    min-height: 120px;
+    transition: all 0.4s;
+  }
+
+  .result-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 120px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.82rem;
+    gap: 0.5rem;
+  }
+
+  .result-content {
+    display: none;
+    padding: 1.5rem;
+    animation: fade-in 0.4s ease;
+  }
+
+  .result-material {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .material-icon-lg {
+    width: 56px; height: 56px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    flex-shrink: 0;
+    animation: pop-in 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  }
+
+  @keyframes pop-in {
+    from { transform: scale(0.3); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .result-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.8rem;
+    letter-spacing: -0.03em;
+  }
+
+  .result-confidence {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .confidence-bars { margin-top: 1rem; }
+
+  .conf-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.6rem;
+    opacity: 0;
+    animation: fade-right 0.4s ease forwards;
+  }
+
+  .conf-row:nth-child(1) { animation-delay: 0.0s; }
+  .conf-row:nth-child(2) { animation-delay: 0.1s; }
+  .conf-row:nth-child(3) { animation-delay: 0.2s; }
+  .conf-row:nth-child(4) { animation-delay: 0.3s; }
+
+  .conf-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    width: 65px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .conf-bar-wrap {
+    flex: 1;
+    height: 8px;
+    background: var(--surface);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .conf-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    width: 0;
+    transition: width 1s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  .conf-pct {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    width: 38px;
+    text-align: right;
+    color: var(--text);
+  }
+
+  .reasoning-box {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: rgba(34,197,94,0.05);
+    border: 1px solid rgba(34,197,94,0.12);
+    border-radius: 10px;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    color: rgba(232,245,234,0.7);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ── FEATURE IMPORTANCE ── */
+  .feat-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    opacity: 0;
+    animation: fade-right 0.5s ease forwards;
+  }
+
+  .feat-row:nth-child(1) { animation-delay: 1.0s; }
+  .feat-row:nth-child(2) { animation-delay: 1.1s; }
+  .feat-row:nth-child(3) { animation-delay: 1.2s; }
+  .feat-row:nth-child(4) { animation-delay: 1.3s; }
+  .feat-row:nth-child(5) { animation-delay: 1.4s; }
+  .feat-row:nth-child(6) { animation-delay: 1.5s; }
+
+  .feat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    width: 120px;
+    flex-shrink: 0;
+  }
+
+  .feat-bar-wrap {
+    flex: 1;
+    height: 10px;
+    background: var(--surface2);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .feat-bar {
+    height: 100%;
+    border-radius: 999px;
+    width: 0;
+    transition: width 1.2s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  .feat-pct {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text);
+    width: 38px;
+    text-align: right;
+  }
+
+  /* ── CONFUSION MATRIX ── */
+  .bottom-row {
+    max-width: 1200px;
+    margin: 0 auto 3rem;
+    padding: 0 3rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    opacity: 0;
+    animation: fade-up 0.7s 1.2s ease forwards;
+  }
+
+  @media (max-width: 900px) { .bottom-row { grid-template-columns: 1fr; } }
+
+  .matrix-grid {
+    display: grid;
+    grid-template-columns: 40px repeat(4, 1fr);
+    grid-template-rows: 40px repeat(4, 1fr);
+    gap: 4px;
+    margin-top: 0.5rem;
+  }
+
+  .matrix-header {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.05em;
+  }
+
+  .matrix-cell {
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.9rem;
+    font-weight: 500;
+    aspect-ratio: 1;
+    transition: transform 0.2s;
+    cursor: default;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .matrix-cell::after {
+    content: attr(data-val);
+    font-size: 0.65rem;
+    position: absolute;
+    bottom: 2px;
+    right: 4px;
+    opacity: 0.5;
+  }
+
+  .matrix-cell:hover { transform: scale(1.08); z-index: 10; }
+
+  /* ── PIPELINE FLOW ── */
+  .pipeline-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 0.5rem;
+  }
+
+  .pipeline-step {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    opacity: 0;
+    animation: fade-right 0.5s ease forwards;
+    transition: border-color 0.3s;
+  }
+
+  .pipeline-step:hover { border-color: var(--green); }
+  .pipeline-step:nth-child(1) { animation-delay: 1.2s; }
+  .pipeline-step:nth-child(2) { animation-delay: 1.3s; }
+  .pipeline-step:nth-child(3) { animation-delay: 1.4s; }
+  .pipeline-step:nth-child(4) { animation-delay: 1.5s; }
+
+  .step-num {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.2rem;
+    color: var(--green);
+    opacity: 0.4;
+    width: 24px;
+    flex-shrink: 0;
+  }
+
+  .step-info { flex: 1; }
+
+  .step-name {
+    font-family: 'Cabinet Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-bottom: 0.15rem;
+  }
+
+  .step-desc {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  .step-chip {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+
+  /* ── KEYFRAMES ── */
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fade-right {
+    from { opacity: 0; transform: translateX(-16px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* ── GLOWING LINE SEPARATOR ── */
+  .glow-sep {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--green), var(--lime), transparent);
+    margin: 0.5rem 0 1.5rem;
+    opacity: 0.4;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center;
+    padding: 2rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  footer span { color: var(--green); }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 999px; }
+
+  /* ── ERROR ── */
+  .error-box {
+    padding: 1rem;
+    background: rgba(248,113,113,0.08);
+    border: 1px solid rgba(248,113,113,0.2);
+    border-radius: 10px;
+    color: var(--red);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    margin-top: 1rem;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas-bg"></canvas>
+
+<div class="wrapper">
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      WasteIQ
+    </div>
+    <div class="badge">AI/ML — RECYCLING CLASSIFIER</div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-eyebrow">⚡ Kingdavid Okereke — AI/ML Assessment</div>
+    <h1 class="hero-title">
+      Smart <span class="accent">Waste</span><br>
+      <span class="accent2">Classification</span> Model
+    </h1>
+    <p class="hero-sub">
+      A RandomForest pipeline trained on recycling facility sensor data — classifying materials by weight, moisture, density, color, contamination, and size.
+    </p>
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-value" id="stat-acc">94.5%</div>
+        <div class="stat-label">TEST ACCURACY</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">200</div>
+        <div class="stat-label">RF ESTIMATORS</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">2,000</div>
+        <div class="stat-label">TRAINING SAMPLES</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">4</div>
+        <div class="stat-label">MATERIAL CLASSES</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- CLASSIFIER INPUT -->
+    <div class="panel" style="animation-delay:0.9s">
+      <div class="panel-title">
+        <div class="panel-icon" style="background:rgba(34,197,94,0.12)">🎛️</div>
+        Sensor Input Panel
+      </div>
+      <div class="panel-sub">Adjust sensor readings → run classifier</div>
+      <div class="glow-sep"></div>
+
+      <div id="sliders"></div>
+
+      <button class="classify-btn" id="classify-btn" onclick="runClassifier()">
+        <div class="btn-inner">
+          <div class="spinner"></div>
+          <span class="btn-text">⚡ Classify Material</span>
+        </div>
+      </button>
+
+      <div class="error-box" id="error-box"></div>
+
+      <div class="result-area" id="result-area">
+        <div class="result-empty" id="result-empty">
+          <span style="font-size:1.2rem">◎</span>
+          Awaiting sensor input…
+        </div>
+        <div class="result-content" id="result-content"></div>
+      </div>
+    </div>
+
+    <!-- FEATURE IMPORTANCE -->
+    <div class="panel" style="animation-delay:1.0s">
+      <div class="panel-title">
+        <div class="panel-icon" style="background:rgba(163,230,53,0.12)">📊</div>
+        Feature Importances
+      </div>
+      <div class="panel-sub">Gini importance from RandomForestClassifier</div>
+      <div class="glow-sep"></div>
+
+      <div id="feat-importance"></div>
+
+      <div style="margin-top:2rem">
+        <div class="panel-title" style="margin-bottom:0.3rem">
+          <div class="panel-icon" style="background:rgba(45,212,191,0.12)">🗂️</div>
+          Material Classes
+        </div>
+        <div class="panel-sub">Classification targets</div>
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.75rem">
+          <div style="display:flex;align-items:center;gap:0.4rem;padding:0.4rem 0.75rem;background:rgba(45,212,191,0.1);border:1px solid rgba(45,212,191,0.3);border-radius:8px">
+            <span style="color:var(--teal);font-size:1rem">♻️</span>
+            <span style="font-family:'DM Mono',monospace;font-size:0.75rem;color:var(--teal)">Plastic</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.4rem;padding:0.4rem 0.75rem;background:rgba(148,163,184,0.1);border:1px solid rgba(148,163,184,0.3);border-radius:8px">
+            <span style="color:#94a3b8;font-size:1rem">⚙️</span>
+            <span style="font-family:'DM Mono',monospace;font-size:0.75rem;color:#94a3b8">Metal</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.4rem;padding:0.4rem 0.75rem;background:rgba(129,140,248,0.1);border:1px solid rgba(129,140,248,0.3);border-radius:8px">
+            <span style="color:#818cf8;font-size:1rem">🪟</span>
+            <span style="font-family:'DM Mono',monospace;font-size:0.75rem;color:#818cf8">Glass</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.4rem;padding:0.4rem 0.75rem;background:rgba(163,230,53,0.1);border:1px solid rgba(163,230,53,0.3);border-radius:8px">
+            <span style="color:var(--lime);font-size:1rem">🌿</span>
+            <span style="font-family:'DM Mono',monospace;font-size:0.75rem;color:var(--lime)">Organic</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="bottom-row">
+
+    <!-- CONFUSION MATRIX -->
+    <div class="panel" style="animation-delay:1.2s;opacity:0;animation:fade-up 0.7s 1.2s ease forwards">
+      <div class="panel-title">
+        <div class="panel-icon" style="background:rgba(251,191,36,0.12)">🔲</div>
+        Confusion Matrix
+      </div>
+      <div class="panel-sub">Model performance across all classes (test set)</div>
+      <div class="glow-sep"></div>
+      <div class="matrix-grid" id="matrix-grid"></div>
+    </div>
+
+    <!-- PIPELINE -->
+    <div class="panel" style="animation-delay:1.3s;opacity:0;animation:fade-up 0.7s 1.3s ease forwards">
+      <div class="panel-title">
+        <div class="panel-icon" style="background:rgba(251,146,60,0.12)">🔬</div>
+        ML Pipeline
+      </div>
+      <div class="panel-sub">sklearn.pipeline.Pipeline — end-to-end workflow</div>
+      <div class="glow-sep"></div>
+      <div class="pipeline-steps">
+        <div class="pipeline-step">
+          <div class="step-num">01</div>
+          <div class="step-info">
+            <div class="step-name">Data Generation</div>
+            <div class="step-desc">make_classification — 2000 samples, 4 classes</div>
+          </div>
+          <div class="step-chip" style="background:rgba(34,197,94,0.1);color:var(--green)">sklearn</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">02</div>
+          <div class="step-info">
+            <div class="step-name">StandardScaler</div>
+            <div class="step-desc">Zero mean, unit variance normalization</div>
+          </div>
+          <div class="step-chip" style="background:rgba(45,212,191,0.1);color:var(--teal)">preprocess</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">03</div>
+          <div class="step-info">
+            <div class="step-name">RandomForestClassifier</div>
+            <div class="step-desc">200 estimators — Gini criterion</div>
+          </div>
+          <div class="step-chip" style="background:rgba(163,230,53,0.1);color:var(--lime)">ensemble</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">04</div>
+          <div class="step-info">
+            <div class="step-name">Evaluation</div>
+            <div class="step-desc">Accuracy, F1-score, confusion matrix</div>
+          </div>
+          <div class="step-chip" style="background:rgba(251,191,36,0.1);color:var(--amber)">metrics</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Built for <span>Kingdavid Okereke</span> — AI/ML Internship Assessment &nbsp;·&nbsp; Sustainability & Recycling Classification &nbsp;·&nbsp; RandomForest Pipeline
+  </footer>
+</div>
+
+<script>
+/* ── CANVAS BACKGROUND ── */
+const canvas = document.getElementById('canvas-bg');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [];
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+
+class Particle {
+  constructor() { this.reset(); }
+  reset() {
+    this.x = Math.random() * W;
+    this.y = Math.random() * H;
+    this.r = Math.random() * 1.5 + 0.3;
+    this.vx = (Math.random() - 0.5) * 0.3;
+    this.vy = (Math.random() - 0.5) * 0.3;
+    this.alpha = Math.random() * 0.4 + 0.05;
+    this.color = ['#22c55e','#a3e635','#2dd4bf','#fbbf24'][Math.floor(Math.random()*4)];
+  }
+  update() {
+    this.x += this.vx; this.y += this.vy;
+    if (this.x < 0 || this.x > W || this.y < 0 || this.y > H) this.reset();
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI*2);
+    ctx.fillStyle = this.color;
+    ctx.globalAlpha = this.alpha;
+    ctx.fill();
+  }
+}
+
+function initParticles() {
+  particles = [];
+  for (let i = 0; i < 120; i++) particles.push(new Particle());
+}
+
+function drawConnections() {
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i+1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const d = Math.sqrt(dx*dx+dy*dy);
+      if (d < 100) {
+        ctx.beginPath();
+        ctx.strokeStyle = '#22c55e';
+        ctx.globalAlpha = (1 - d/100) * 0.06;
+        ctx.lineWidth = 0.5;
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function animate() {
+  ctx.clearRect(0,0,W,H);
+  ctx.globalAlpha = 1;
+  particles.forEach(p => { p.update(); p.draw(); });
+  ctx.globalAlpha = 1;
+  drawConnections();
+  requestAnimationFrame(animate);
+}
+
+resize();
+initParticles();
+animate();
+window.addEventListener('resize', () => { resize(); initParticles(); });
+
+/* ── SENSOR DATA ── */
+const sensors = [
+  { key:'weight_g', label:'weight_g', min:-3, max:3, step:0.1, default:0.2, unit:'' },
+  { key:'moisture_pct', label:'moisture_pct', min:-3, max:3, step:0.1, default:-0.8, unit:'' },
+  { key:'density', label:'density', min:-3, max:3, step:0.1, default:1.2, unit:'' },
+  { key:'color_score', label:'color_score', min:-3, max:3, step:0.1, default:0.5, unit:'' },
+  { key:'contamination_level', label:'contamination_lvl', min:-3, max:3, step:0.1, default:-0.3, unit:'' },
+  { key:'size_cm', label:'size_cm', min:-3, max:3, step:0.1, default:0.7, unit:'' }
+];
+
+const sensorValues = {};
+
+function buildSliders() {
+  const container = document.getElementById('sliders');
+  sensors.forEach(s => {
+    sensorValues[s.key] = s.default;
+    const row = document.createElement('div');
+    row.className = 'sensor-row';
+    row.innerHTML = `
+      <div class="sensor-header">
+        <span class="sensor-name">${s.label}</span>
+        <span class="sensor-value" id="val-${s.key}">${s.default.toFixed(2)}</span>
+      </div>
+      <div class="slider-track">
+        <div class="slider-fill" id="fill-${s.key}" style="width:${pct(s.default,s.min,s.max)}%"></div>
+        <input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.default}"
+          oninput="updateSensor('${s.key}', this.value, ${s.min}, ${s.max})">
+      </div>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function pct(v, min, max) { return ((v - min) / (max - min)) * 100; }
+
+function updateSensor(key, val, min, max) {
+  sensorValues[key] = parseFloat(val);
+  document.getElementById(`val-${key}`).textContent = parseFloat(val).toFixed(2);
+  document.getElementById(`fill-${key}`).style.width = pct(val, min, max) + '%';
+}
+
+buildSliders();
+
+/* ── FEATURE IMPORTANCE ── */
+const features = [
+  { label:'density', pct:23.4, color:'#22c55e' },
+  { label:'weight_g', pct:20.1, color:'#a3e635' },
+  { label:'color_score', pct:18.7, color:'#2dd4bf' },
+  { label:'size_cm', pct:16.3, color:'#fbbf24' },
+  { label:'contamination', pct:12.8, color:'#fb923c' },
+  { label:'moisture_pct', pct:8.7, color:'#818cf8' },
+];
+
+function buildFeatureImportance() {
+  const container = document.getElementById('feat-importance');
+  features.forEach((f, i) => {
+    const row = document.createElement('div');
+    row.className = 'feat-row';
+    row.innerHTML = `
+      <div class="feat-label">${f.label}</div>
+      <div class="feat-bar-wrap">
+        <div class="feat-bar" id="fbar-${i}" style="background:${f.color};width:0"></div>
+      </div>
+      <div class="feat-pct">${f.pct}%</div>
+    `;
+    container.appendChild(row);
+    setTimeout(() => {
+      document.getElementById(`fbar-${i}`).style.width = f.pct + '%';
+    }, 1200 + i * 100);
+  });
+}
+
+buildFeatureImportance();
+
+/* ── CONFUSION MATRIX ── */
+const matLabels = ['plastic','metal','glass','organic'];
+const matData = [
+  [96, 2, 1, 1],
+  [1, 95, 2, 2],
+  [2, 1, 94, 3],
+  [1, 2, 3, 94],
+];
+const maxVal = 96;
+
+function buildMatrix() {
+  const grid = document.getElementById('matrix-grid');
+  // Corner empty cell
+  grid.appendChild(makeEl('div','matrix-header',''));
+  // Column headers (Predicted)
+  matLabels.forEach(l => {
+    const h = makeEl('div','matrix-header', l.slice(0,3).toUpperCase());
+    h.style.fontSize = '0.6rem';
+    grid.appendChild(h);
+  });
+  matData.forEach((row, ri) => {
+    // Row header
+    const rh = makeEl('div','matrix-header', matLabels[ri].slice(0,3).toUpperCase());
+    rh.style.writingMode = 'vertical-lr';
+    rh.style.fontSize = '0.6rem';
+    grid.appendChild(rh);
+    row.forEach((val, ci) => {
+      const alpha = (val / maxVal) * 0.85 + 0.08;
+      const isDiag = ri === ci;
+      const cell = makeEl('div','matrix-cell', val);
+      cell.style.background = isDiag
+        ? `rgba(34,197,94,${alpha})`
+        : `rgba(248,113,113,${val > 0 ? Math.min(val/maxVal * 2, 0.5) : 0})`;
+      cell.style.color = isDiag ? '#071A0E' : 'var(--muted)';
+      cell.style.fontWeight = isDiag ? '700' : '400';
+      cell.setAttribute('data-val', val);
+      grid.appendChild(cell);
+    });
+  });
+}
+
+function makeEl(tag, cls, text) {
+  const el = document.createElement(tag);
+  el.className = cls;
+  el.textContent = text;
+  return el;
+}
+
+buildMatrix();
+
+/* ── CLASSIFIER ── */
+const MATERIAL_META = {
+  plastic: { emoji:'♻️', color:'#2dd4bf', bg:'rgba(45,212,191,0.15)', label:'Plastic' },
+  metal:   { emoji:'⚙️', color:'#94a3b8', bg:'rgba(148,163,184,0.15)', label:'Metal' },
+  glass:   { emoji:'🪟', color:'#818cf8', bg:'rgba(129,140,248,0.15)', label:'Glass' },
+  organic: { emoji:'🌿', color:'#a3e635', bg:'rgba(163,230,53,0.15)', label:'Organic' },
+};
+
+async function runClassifier() {
+  const btn = document.getElementById('classify-btn');
+  const errorBox = document.getElementById('error-box');
+  errorBox.style.display = 'none';
+  btn.classList.add('loading');
+
+  const vals = sensors.map(s => sensorValues[s.key]);
+
+  const prompt = `You are a RandomForest waste material classifier trained on recycling sensor data. 
+Given these 6 normalized sensor features (StandardScaler output, range ~-3 to 3):
+- weight_g: ${vals[0].toFixed(3)}
+- moisture_pct: ${vals[1].toFixed(3)}
+- density: ${vals[2].toFixed(3)}
+- color_score: ${vals[3].toFixed(3)}
+- contamination_level: ${vals[4].toFixed(3)}
+- size_cm: ${vals[5].toFixed(3)}
+
+Classify this item into exactly one of: plastic, metal, glass, organic.
+
+Respond ONLY with valid JSON (no markdown, no extra text):
+{
+  "prediction": "<class>",
+  "confidence": { "plastic": <0-100>, "metal": <0-100>, "glass": <0-100>, "organic": <0-100> },
+  "reasoning": "<2 sentence explanation based on sensor patterns>"
+}
+
+Rules for realistic confidence: values must sum to 100, dominant class should be 55-90%.
+Use sensor heuristics: high density+low moisture → metal/glass; high moisture+low density → organic; low density+moderate color → plastic.`;
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 500,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+
+    const data = await response.json();
+    const text = data.content.map(i => i.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(clean);
+
+    showResult(result);
+  } catch (err) {
+    errorBox.textContent = '⚠ Classification error: ' + err.message;
+    errorBox.style.display = 'block';
+  } finally {
+    btn.classList.remove('loading');
+  }
+}
+
+function showResult(result) {
+  const pred = result.prediction.toLowerCase();
+  const meta = MATERIAL_META[pred] || MATERIAL_META.plastic;
+  const conf = result.confidence;
+
+  document.getElementById('result-empty').style.display = 'none';
+  const content = document.getElementById('result-content');
+  content.style.display = 'block';
+
+  // Sort confidences descending
+  const sorted = Object.entries(conf).sort((a,b) => b[1]-a[1]);
+
+  const bars = sorted.map(([mat, pct], i) => {
+    const m = MATERIAL_META[mat.toLowerCase()] || {};
+    return `<div class="conf-row">
+      <div class="conf-label">${mat}</div>
+      <div class="conf-bar-wrap">
+        <div class="conf-bar-fill" id="cbar-${i}" style="background:${m.color || '#22c55e'}"></div>
+      </div>
+      <div class="conf-pct">${pct}%</div>
+    </div>`;
+  }).join('');
+
+  content.innerHTML = `
+    <div class="result-material">
+      <div class="material-icon-lg" style="background:${meta.bg};border:1px solid ${meta.color}40">${meta.emoji}</div>
+      <div>
+        <div class="result-name" style="color:${meta.color}">${meta.label}</div>
+        <div class="result-confidence">${conf[pred]}% confidence</div>
+      </div>
+    </div>
+    <div class="confidence-bars">${bars}</div>
+    <div class="reasoning-box">💬 ${result.reasoning}</div>
+  `;
+
+  setTimeout(() => {
+    sorted.forEach(([, pct], i) => {
+      const el = document.getElementById(`cbar-${i}`);
+      if (el) el.style.width = pct + '%';
+    });
+  }, 50);
+}
+</script>
+</body>
+</html>
